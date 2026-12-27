@@ -219,6 +219,11 @@ async function handleButton(interaction) {
   // /menu: botões do menu principal (Sistemas / Outros)
   if (customId.startsWith("main_btn:")) {
     const btn = customId.split(":")[1];
+    // Atualizar: redesenha o painel principal (latência, prefixo e miniatura atuais)
+    if (btn === "atualizar") {
+      const prefix = await getPrefix(interaction.guild.id);
+      return interaction.update({ components: buildMainMenu({ guild: interaction.guild, client: interaction.client, prefix }) });
+    }
     if (btn === "sistemas") {
       return interaction.update({ components: buildSistemasPanel() });
     }

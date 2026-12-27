@@ -43,6 +43,7 @@ const MENU_EMOJI = "<:app:1584704062517940375>";
 const SETTINGS_EMOJI = { name: "settings", id: "1584707394238156831" };
 const INFO_EMOJI = { name: "info", id: "1584788636761722993" };
 const SEARCH_EMOJI = { name: "search", id: "1584703724503306360" };
+const RELOAD_EMOJI = { name: "reload", id: "1584704506061656104" };
 
 const text = (content) => new TextDisplayBuilder().setContent(String(content).slice(0, 3500));
 const code = (value) => "`" + String(value ?? "—").replaceAll("`", "'") + "`";
@@ -227,7 +228,9 @@ function buildMainMenu({ guild, client, prefix } = {}) {
   container.addSeparatorComponents(new SeparatorBuilder());
   addGroups(container);
 
-  const row = buildSearchButtonRow().toJSON();
+  // Embaixo: Pesquisar, Atualizar (só o emoji) e o menu de três pontos
+  const reload = new ButtonBuilder().setCustomId("main_btn:atualizar").setEmoji(RELOAD_EMOJI).setStyle(ButtonStyle.Secondary);
+  const row = buildSearchButtonRow().addComponents(reload).toJSON();
   row.components.push(MAIN_OVERFLOW_MENU);
 
   return [container, row];
