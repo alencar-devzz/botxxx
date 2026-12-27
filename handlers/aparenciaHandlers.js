@@ -72,6 +72,7 @@ async function mainView(interaction, { open = null, waiting = null } = {}) {
 
 // ---------- Status: texto digitado no chat (sem modal) ----------
 
+const saveNotice = require("../utils/saveNotice");
 const INPUT_TIME_MS = 60_000;
 const CANCEL_WORDS = /^(cancelar|cancel)$/i;
 const CLEAR_WORDS = /^(remover|limpar|apagar|-)$/i;
@@ -104,7 +105,8 @@ async function captureStatusText(interaction, kind, fieldInfo) {
 
   const restore = async () => interaction.editReply({ components: await mainView(interaction, { open: "status" }) }).catch(() => {});
 
-  collector.on("collect", async (message) => {
+  // o texto chega pelo chat, fora da interação: entra no contexto dela para o aviso "Salvo" aparecer
+  collector.on("collect", (message) => saveNotice.run(interaction, async () => {
     if (pendingInput.get(user.id) === collector) pendingInput.delete(user.id);
     const raw = message.content.trim();
     message.delete().catch(() => {}); // some com a mensagem do chat (precisa de Gerenciar Mensagens)
@@ -133,7 +135,7 @@ async function captureStatusText(interaction, kind, fieldInfo) {
     });
     await applyPresence(client, saved);
     return restore();
-  });
+  }).catch((err) => console.error("[APARENCIA] Erro ao salvar o status:", err)));
 
   collector.on("end", async (_collected, reason) => {
     if (pendingInput.get(user.id) === collector) pendingInput.delete(user.id);

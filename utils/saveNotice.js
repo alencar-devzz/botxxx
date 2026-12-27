@@ -32,6 +32,8 @@ const LABELS = {
   punishment: "Punição", action: "Ação", inviterAction: "Punição de quem adicionou", timeoutMin: "Duração do timeout",
   noticeSec: "Duração do aviso", noticeSeconds: "Duração do aviso", response: "Resposta", level: "Nível",
   panels: "Painéis", options: "Opções", buttons: "Botões", categories: "Categorias", statuses: "Status",
+  presenceState: "Texto do status", presenceName: "Nome da atividade", presenceUrl: "Link da transmissão",
+  presenceDetails: "Detalhes", state: "Texto do status", statusText: "Texto do status",
   allowRoles: "Cargos liberados", allowUsers: "Pessoas liberadas", denyRoles: "Cargos bloqueados", denyUsers: "Pessoas bloqueadas",
 };
 
@@ -86,6 +88,7 @@ function plugin(schema) {
   const watching = (model) => context.getStore() && WATCHED.test(model?.modelName ?? "");
   const query = { query: true, document: false };
   const writes = ["updateOne", "findOneAndUpdate", "deleteOne", "findOneAndDelete"];
+  const panelName = (doc) => doc?.name || doc?.title || "Painel";
 
   for (const op of writes) {
     schema.pre(op, query, async function () {
@@ -99,7 +102,9 @@ function plugin(schema) {
       await safe(async () => {
         const before = this._noticeBefore;
         if (op === "deleteOne" || op === "findOneAndDelete") {
-          if (before) context.getStore().restored = true;
+          // painel de ticket apagado não é "restaurar o padrão"
+          if (before && this.model.modelName === "TicketPanel") context.getStore().events.push(`Painel excluído · **${panelName(before)}**`);
+          else if (before) context.getStore().restored = true;
           return;
         }
         const after = await this.model.findOne(this.getFilter()).lean();
@@ -109,17 +114,24 @@ function plugin(schema) {
   }
 
   schema.pre("save", async function () {
-    if (this.isNew || !watching(this.constructor)) return;
+    if (!watching(this.constructor)) return;
+    this.$locals.noticeNew = this.isNew;
+    if (this.isNew) return;
     await safe(async () => {
       this.$locals.noticePaths = this.modifiedPaths();
       this.$locals.noticeBefore = await this.constructor.findById(this._id).lean();
     });
   });
   schema.post("save", async function () {
-    const { noticeBefore, noticePaths } = this.$locals;
-    if (!noticePaths) return;
+    const { noticeNew, noticeBefore, noticePaths } = this.$locals;
+    delete this.$locals.noticeNew;
     delete this.$locals.noticePaths;
-    await safe(async () => record(noticeBefore, this.toObject(), noticePaths));
+    // só painel novo conta: os outros registros novos são os padrões que o bot cria sozinho
+    if (noticeNew) {
+      if (this.constructor.modelName === "TicketPanel") context.getStore()?.events.push(`Painel criado · **${panelName(this)}**`);
+      return;
+    }
+    if (noticePaths) await safe(async () => record(noticeBefore, this.toObject(), noticePaths));
   });
 }
 
@@ -141,11 +153,16 @@ function noticeText(store) {
   const changes = [...store.changes.values()];
   const lines = changes.slice(0, MAX_LINES).map(({ key, before, after }) => {
     const label = LABELS[key] ?? "Ajuste";
+    // item criado ou removido de uma lista de registros (painéis de bio e de tag, opções...)
+    const size = (v) => (Array.isArray(v) ? v.length : 0);
+    if (Array.isArray(after) && after.some(isObject) && size(after) > size(before)) return `- ${label} · **item criado**`;
+    if (Array.isArray(before) && before.some(isObject) && size(after) < size(before)) return `- ${label} · **item removido**`;
     // duas listas do mesmo tamanho ficariam iguais ("2 itens → 2 itens")
     const [from, to] = [show(before, key), show(after, key)];
     return from === to ? `- ${label} · **atualizado**` : `- ${label} · ~~${from}~~ → **${to}**`;
   });
   if (changes.length > MAX_LINES) lines.push(`- e mais ${changes.length - MAX_LINES}`);
+  lines.unshift(...store.events.map((e) => `- ${e}`));
   if (!lines.length) lines.push("- Configuração restaurada ao padrão");
   return `-# Tudo certo\n### Salvo\n${lines.join("\n")}\n-# Por <@${store.interaction.user.id}> · <t:${Math.floor(Date.now() / 1000)}:R>`;
 }
@@ -174,7 +191,7 @@ MessagePayload.prototype.resolveBody = function (...args) {
   const store = context.getStore();
   if (
     store && !store.shown && !this.body && Array.isArray(this.options?.components) &&
-    (store.changes.size || store.restored) && isPanelTarget(this.target, store.interaction)
+    (store.changes.size || store.events.length || store.restored) && isPanelTarget(this.target, store.interaction)
   ) {
     const components = decorate(this.options.components, store);
     if (components !== this.options.components) {
@@ -205,7 +222,7 @@ function run(interaction, fn) {
   if (message?.components?.some((c) => c.id === NOTICE_ID)) {
     message.components = message.components.filter((c) => c.id !== NOTICE_ID);
   }
-  return context.run({ interaction, changes: new Map(), restored: false, shown: false }, fn);
+  return context.run({ interaction, changes: new Map(), events: [], restored: false, shown: false }, fn);
 }
 
 function install() {
