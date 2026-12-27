@@ -10,12 +10,13 @@ const { touchRolePanel } = require("../utils/rolePanelSession");
 const { runProtected, opensModal, MODAL_AUTO_DEFER_MS } = require("../utils/safeInteraction");
 const { track } = require("../utils/metrics");
 const { handlePage } = require("../utils/componentStyle");
+const saveNotice = require("../utils/saveNotice");
 
 module.exports = {
   name: "interactionCreate",
   execute(interaction) {
     // tudo o que o bot fizer por causa desta interação fica registrado no nome de quem a usou
-    return runAs(interaction.user, () => handle(interaction));
+    return runAs(interaction.user, () => saveNotice.run(interaction, () => handle(interaction)));
   },
 };
 

@@ -4,6 +4,7 @@ require("./database/writeWatch").install();
 const fs = require("node:fs");
 const path = require("node:path");
 const { Client, GatewayIntentBits, Partials, Collection } = require("discord.js");
+require("./utils/saveNotice").install(); // aviso "Salvo" no topo dos painéis (antes do componentStyle e dos models)
 require("./utils/componentStyle");
 require("./utils/colorPickerCompat").install(); // Color Picker nos modais de cor
 const mongoose = require("mongoose");
