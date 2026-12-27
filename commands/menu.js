@@ -34,6 +34,6 @@ module.exports = {
       components: buildMainMenu({ guild: interaction.guild, client: interaction.client, prefix: await getPrefix(interaction.guild.id) }),
     }));
 
-    startMenuSession(sent);
+    startMenuSession(interaction, sent);
   },
 };
