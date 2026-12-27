@@ -413,4 +413,4 @@ async function closeTicket(interaction) {
 // O select menu do painel usa o mesmo fluxo do botão
 const handleTicketSelect = handleTicketOpen;
 
-module.exports = { handleTicketSelect, handleTicketButton, handleTicketModal };
+module.exports = { handleTicketSelect, handleTicketButton, handleTicketModal, closeTicket };

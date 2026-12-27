@@ -7,12 +7,15 @@ const {
 const { getPanel } = require("../utils/ticketPanelStore");
 const { fallbackPanel, getOption, applyVars } = require("../utils/ticketSettings");
 const { OPTION_TOGGLES } = require("../utils/ticketStaff");
-const { findRecord, addMembers, removeMembers, setCall } = require("../utils/ticketRecords");
+const { findRecord, addMembers, removeMembers, setCall, setClaimed } = require("../utils/ticketRecords");
+const { loadTicketMedia } = require("../utils/ticketMedia");
+const { buildTicketContainer, buildCloseConfirm } = require("../ui/ticket");
 const {
   buildStaffLegacyMenu,
   buildStaffNotice,
   buildStaffAddPicker,
   buildStaffRemovePicker,
+  buildStaffMigratePicker,
   buildStaffCallResult,
   buildStaffMentionPayload,
   buildStaffCallAnnounce,
@@ -64,6 +67,7 @@ function availableActions(ctx) {
     for (const key of ["mention", "add", "remove"]) if (s[OPTION_TOGGLES[key]]) list.push(key);
   }
   if (s[OPTION_TOGGLES.call] && (ctx.staff || (ctx.author && s.callAuthor))) list.push("call");
+  if (ctx.staff) list.push("migrate", "close"); // categoria Gerenciamento
   return list;
 }
 
@@ -139,7 +143,9 @@ async function handleTicketStaffButton(interaction) {
 
   // Botão antigo: mostra as ações em botões (efêmero)
   if (action === "tstaff_open") {
-    return interaction.reply({ components: buildStaffLegacyMenu(panel, actions), flags: V2 | EPHEMERAL });
+    const legacy = actions.filter((key) => key in OPTION_TOGGLES); // o botão antigo não tem Gerenciamento
+    if (!legacy.length) return replyNotice(interaction, panel, panel.staff.noActions);
+    return interaction.reply({ components: buildStaffLegacyMenu(panel, legacy), flags: V2 | EPHEMERAL });
   }
   if (action !== "tstaff_act") return;
 
@@ -152,6 +158,8 @@ async function handleTicketStaffButton(interaction) {
   if (choice === "add") return interaction.reply({ components: buildStaffAddPicker(panel), flags: V2 | EPHEMERAL });
   if (choice === "remove") return replyWith(interaction, () => showRemovePicker(ctx));
   if (choice === "call") return replyWith(interaction, () => doCall(ctx));
+  if (choice === "migrate") return replyWith(interaction, () => showMigratePicker(ctx));
+  if (choice === "close") return doClose(interaction, ctx);
 }
 
 // ─── seletores ────────────────────────────────────────────────────────────────
@@ -171,6 +179,12 @@ async function handleTicketStaffSelect(interaction) {
     if (!allowed.has("add")) return interaction.update({ components: buildStaffNotice(panel, panel.staff.noPermission) });
     const users = [...interaction.users.values()];
     return respondWith(interaction, () => doAdd(ctx, users));
+  }
+
+  // Novo responsável pelo ticket
+  if (action === "tstaff_mig") {
+    if (!allowed.has("migrate")) return interaction.update({ components: buildStaffNotice(panel, panel.staff.noPermission) });
+    return respondWith(interaction, () => doMigrate(ctx, interaction.values[0]));
   }
 
   // Pessoas escolhidas para remover
@@ -331,6 +345,93 @@ async function doRemove(ctx, ids) {
 
   if (!removed.length) return buildStaffNotice(panel, s.actionError);
   return buildStaffNotice(panel, applyVars(s.removeDone, { users: mentionList(removed), staff: `<@${user.id}>` }));
+}
+
+// ─── gerenciamento ────────────────────────────────────────────────────────────
+
+// Pessoas da equipe deste ticket, sem bots, sem o autor e sem quem já é o responsável
+async function listStaffCandidates(ctx) {
+  const { guild, record, panel, option } = ctx;
+  if (guild.members.cache.size < guild.memberCount) await guild.members.fetch().catch(() => {});
+  return [...guild.members.cache.values()]
+    .filter((m) => !m.user.bot && m.id !== record.userId && m.id !== record.claimedBy && isStaffMember(m, panel, option))
+    .map((m) => ({ id: m.id, label: m.displayName, username: m.user.username }))
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
+async function showMigratePicker(ctx) {
+  const { panel } = ctx;
+  const members = await listStaffCandidates(ctx);
+  if (!members.length) return buildStaffNotice(panel, "Não há outra pessoa da equipe disponível para assumir este ticket.");
+  return buildStaffMigratePicker(panel, members);
+}
+
+// Troca "Assumido por" na mensagem principal do ticket
+async function refreshTicketMessage(ctx, claimer) {
+  const { thread, record, panel, option, guild } = ctx;
+  const batch = await thread.messages.fetch({ after: "0", limit: 10 });
+  const original = batch.find(
+    (m) => m.author.id === thread.client.user.id && JSON.stringify(m.components ?? []).includes("ticket_claim:")
+  );
+  if (!original) return;
+
+  const [author, media] = await Promise.all([
+    thread.client.users.fetch(record.userId),
+    loadTicketMedia(panel, { withData: true, onlyInternal: true }),
+  ]);
+  await original.edit({
+    components: [
+      buildTicketContainer({ panel, option, author, record, claimedBy: claimer, guildName: guild.name, media }),
+    ],
+    files: media.internal.files,
+    attachments: [],
+    flags: V2,
+    allowedMentions: { parse: [] },
+  });
+}
+
+async function doMigrate(ctx, targetId) {
+  const { panel, thread, record, option, guild, user } = ctx;
+
+  // Confere de novo na hora: a pessoa pode ter perdido o cargo depois que o seletor foi aberto
+  const member = await guild.members.fetch(targetId).catch(() => null);
+  if (!member || member.user.bot || member.id === record.userId || !isStaffMember(member, panel, option)) {
+    return buildStaffNotice(panel, "Essa pessoa não pode assumir este ticket. Escolha alguém da equipe.");
+  }
+  if (record.claimedBy === member.id) return buildStaffNotice(panel, `<@${member.id}> já é o responsável por este ticket.`);
+
+  try {
+    await thread.members.add(member.id);
+    await setClaimed(thread.id, member.id);
+  } catch (err) {
+    console.error("[TICKET STAFF] Erro ao migrar o atendimento:", err?.message ?? err);
+    return buildStaffNotice(panel, panel.staff.actionError);
+  }
+  await grantCallAccess(ctx, [member.id]);
+
+  await refreshTicketMessage(ctx, member.user).catch((err) =>
+    console.error("[TICKET STAFF] Erro ao atualizar o painel do ticket:", err?.message ?? err)
+  );
+
+  const from = record.claimedBy ? ` de <@${record.claimedBy}>` : "";
+  await thread
+    .send({
+      components: buildStaffNotice(panel, `Atendimento transferido${from} para <@${member.id}>.\n-# Transferido por <@${user.id}>`),
+      flags: V2,
+      allowedMentions: { users: [member.id] }, // só o novo responsável é avisado
+    })
+    .catch(() => {});
+
+  return buildStaffNotice(panel, `Atendimento migrado para <@${member.id}>.`);
+}
+
+// Mesmo comportamento do botão Finalizar (com confirmação, se o painel exigir)
+function doClose(interaction, ctx) {
+  const { panel, record } = ctx;
+  if (panel.confirmClose) {
+    return interaction.reply({ components: buildCloseConfirm(panel, panel.id, record.optionKey), flags: V2 | EPHEMERAL });
+  }
+  return require("./ticketHandlers").closeTicket(interaction);
 }
 
 // ─── call ─────────────────────────────────────────────────────────────────────

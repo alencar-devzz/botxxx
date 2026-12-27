@@ -43,12 +43,34 @@ function staffMenuItem(panel, key) {
   return item;
 }
 
-// JSON do menu de três pontos com as opções LIGADAS no /menu (null se não sobrar nenhuma).
+// Categoria "Gerenciamento": sempre presente no menu (só a equipe consegue usar).
+// style 2 = perigo (vermelho).
+function managementItems(panel) {
+  return [
+    {
+      type: MENU_ACTION_ITEM_TYPE,
+      custom_id: `tstaff_act:${panel.id}:migrate`,
+      label: "Migrar atendimento",
+      description: "Passa a posse do ticket para outra pessoa da equipe.",
+      style: 1,
+    },
+    {
+      type: MENU_ACTION_ITEM_TYPE,
+      custom_id: `tstaff_act:${panel.id}:close`,
+      label: "Finalizar ticket",
+      description: "Encerra o atendimento e fecha este ticket.",
+      style: 2,
+    },
+  ];
+}
+
+// JSON do menu de três pontos: opções LIGADAS no /menu + categoria Gerenciamento.
 // O menu fica na mensagem pública: quem não pode usar uma opção recebe o aviso de "sem permissão" ao clicar.
 function buildStaffOverflowMenuJSON(panel) {
   const items = ACTIONS.filter((key) => panel.staff[OPTION_TOGGLES[key]]).map((key) => staffMenuItem(panel, key));
-  if (!items.length) return null;
-  return { type: OVERFLOW_MENU_TYPE, groups: [{ components: items }] };
+  const groups = items.length ? [{ components: items }] : [];
+  groups.push({ label: "Gerenciamento", components: managementItems(panel) });
+  return { type: OVERFLOW_MENU_TYPE, groups };
 }
 
 // Mensagens antigas ainda têm o botão "Painel staff" (tstaff_open). Ao clicar nele, a pessoa recebe os mesmos itens
@@ -129,6 +151,34 @@ function buildStaffRemovePicker(panel, members) {
   return [container];
 }
 
+// Seletor de quem vai assumir o ticket. members = [{ id, label, username }], só pessoas da equipe.
+// Cada select aceita 25 opções; com mais gente, entram outros selects (até 100 pessoas).
+function buildStaffMigratePicker(panel, members) {
+  const container = new ContainerBuilder();
+  if (panel.staffMenuColor != null) container.setAccentColor(panel.staffMenuColor);
+  container.addTextDisplayComponents(
+    text("## Migrar atendimento\n-# Selecione quem da equipe vai assumir este ticket.")
+  );
+  for (let page = 0; page < 4 && page * 25 < members.length; page++) {
+    const slice = members.slice(page * 25, (page + 1) * 25);
+    container.addActionRowComponents(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`tstaff_mig:${panel.id}:${page}`)
+          .setPlaceholder(members.length > 25 ? `Equipe (${page * 25 + 1} a ${page * 25 + slice.length})` : "Selecione uma pessoa da equipe")
+          .addOptions(
+            slice.map((m) => ({
+              label: String(m.label).slice(0, 100),
+              description: `@${m.username}`.slice(0, 100),
+              value: m.id,
+            }))
+          )
+      )
+    );
+  }
+  return [container];
+}
+
 // Resposta com o link da call: o botão de entrar fica no container
 function buildStaffCallResult(panel, content, url) {
   const container = new ContainerBuilder();
@@ -187,6 +237,7 @@ module.exports = {
   buildStaffNotice,
   buildStaffAddPicker,
   buildStaffRemovePicker,
+  buildStaffMigratePicker,
   buildStaffCallResult,
   buildStaffMentionPayload,
   buildStaffCallAnnounce,
