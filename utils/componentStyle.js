@@ -1,6 +1,6 @@
 // Estilo central das telas de configuração (estilo Bya):
 // título + caminho no 1º container, seções com botão à direita, no máximo 4 containers
-// e o que não couber vai para outra página (select no 1º container).
+// e o que não couber vai para outra página (botões no final da tela).
 // Mensagens públicas não são alteradas.
 const { createHash } = require("crypto");
 const { MessagePayload, MessageFlags } = require("discord.js");
@@ -13,6 +13,8 @@ const MAX_CONTAINERS = 4;
 const MAX_COMPONENTS = 40;
 const MAX_TEXT = 3900;
 const KEEP = 500;
+const PREV_EMOJI = { id: "1585448038199988317", name: "return1" };
+const NEXT_EMOJI = { id: "1585394387024617646", name: "next" };
 
 const screens = new Map(); // token -> componentes originais
 const lastPage = new Map(); // id da mensagem -> { title, page }
@@ -133,7 +135,7 @@ function restyle(components, messageId) {
     .filter((c) => c.type !== 1 || c.components.length);
 
   const [header, ...content] = containers;
-  const maxCount = MAX_COMPONENTS - count(header) - sum(nav, count) - 2; // 2 = select de páginas
+  const maxCount = MAX_COMPONENTS - count(header) - sum(nav, count) - 3; // 3 = linha com os botões de página
   const maxText = MAX_TEXT - chars(header) - sum(nav, chars);
 
   const pages = [[]];
@@ -152,23 +154,19 @@ function restyle(components, messageId) {
   const saved = lastPage.get(messageId);
   const current = saved?.title === title ? Math.min(saved.page, pages.length - 1) : 0;
 
-  const select = {
-    type: 1,
-    components: [
-      {
-        type: 3,
-        custom_id: `page:${token}`,
-        placeholder: "Escolha a página...",
-        options: pages.slice(0, 25).map((page, i) => ({
-          label: `Página ${i + 1}`,
-          description: titleOf(page[0]).slice(0, 100) || undefined,
-          value: String(i),
-          default: i === current,
-        })),
-      },
-    ],
-  };
-  return [{ ...header, components: [...header.components, select] }, ...pages[current], ...nav];
+  // Botões de página no final: mostram o nome da seção que vem antes e depois
+  const pageButton = (target, word, emoji) => ({
+    type: 2,
+    style: 2,
+    custom_id: `page:${token}:${target}`,
+    label: `${word}: ${titleOf(pages[target][0]) || `Página ${target + 1}`}`.slice(0, 80),
+    emoji: { ...emoji },
+  });
+  const buttons = [];
+  if (current > 0) buttons.push(pageButton(current - 1, "Anterior", PREV_EMOJI));
+  if (current < pages.length - 1) buttons.push(pageButton(current + 1, "Próxima", NEXT_EMOJI));
+
+  return [header, ...pages[current], { type: 1, components: buttons }, ...nav];
 }
 
 // Nenhum botão azul ou vermelho: todos saem cinza. Roda por último para não mexer no layout acima.
@@ -186,13 +184,14 @@ function gray(node) {
 // Troca de página (chamado pelo interactionCreate)
 async function handlePage(interaction) {
   if (!interaction.customId?.startsWith("page:")) return false;
-  const list = screens.get(interaction.customId.slice(5));
+  const [, token, page] = interaction.customId.split(":");
+  const list = screens.get(token);
   if (!list) {
     await interaction.reply({ content: "Este painel expirou. Abra-o novamente.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const title = titleOf(clean(list.find((c) => c.type === 17), 0));
-  remember(lastPage, interaction.message.id, { title, page: Number(interaction.values[0]) });
+  remember(lastPage, interaction.message.id, { title, page: Number(page) || 0 });
   await interaction.update({ components: list });
   return true;
 }

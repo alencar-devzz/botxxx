@@ -3,6 +3,7 @@ const { runAs } = require("../utils/logs/actor");
 const { handleButton } = require("../handlers/buttonHandlers");
 const { handleSelect } = require("../handlers/selectHandlers");
 const { handleModal } = require("../handlers/modalHandlers");
+const { touchMenu } = require("../utils/menuSession");
 const { installMenuDecorator } = require("../utils/menuDecorator");
 const { prepare: prepareNav } = require("../utils/navHistory");
 const { touchRolePanel } = require("../utils/rolePanelSession");
@@ -38,8 +39,9 @@ async function handle(interaction) {
   }
 
   try {
-    // Select de páginas das telas de configuração
-    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("page:")) {
+    // Botões de página das telas de configuração
+    if (interaction.isButton() && interaction.customId.startsWith("page:")) {
+      touchMenu(interaction);
       return await handlePage(interaction);
     }
 
@@ -48,6 +50,14 @@ async function handle(interaction) {
       const command = interaction.client.commands.get(interaction.commandName);
       if (!command?.executeSlash) return;
       return await command.executeSlash(interaction);
+    }
+
+    // Renova o prazo de expiração do menu principal
+    if (
+      (interaction.isMessageComponent() || interaction.isModalSubmit()) &&
+      !interaction.customId?.startsWith("help:") // o /help não renova o prazo do n!menu
+    ) {
+      touchMenu(interaction);
     }
 
     // /menu: subtítulo "Painel > ..." e botão Voltar fora do container em todas as telas
