@@ -8,7 +8,7 @@ const D = require("../utils/antiraid/defaults");
 // Painel do Anti-link (ar:al:*) e os modais das listas.
 const { text, btn, row, tag, box, header, toggleBtn, flagBtn } = ui;
 const { pickOne, pickMany, nums, alertPick, channelPick } = helpers;
-const { userPick } = access.helpers;
+const { userPick, botIdMenu, botIdLine } = access.helpers;
 
 const typeLabels = Object.fromEntries(Object.entries(D.AL_TYPES).map(([key, info]) => [key, info.label]));
 const typeNames = (keys) => keys.map((k) => D.AL_TYPES[k]?.label).filter(Boolean);
@@ -94,11 +94,16 @@ function buildAntiLinkPanel(guild, cfg) {
       )
     );
 
+  const bots = box()
+    .addTextDisplayComponents(text(`### Bots liberados\n-# Estes bots podem enviar links.\n${botIdLine(a.allowedBotIds)}`))
+    .addActionRowComponents(userPick("ar:al:bots", "Escolha bots que já estão no servidor", a.allowedBots), botIdMenu("ar:al:botids"));
+
   return [
     header("Anti-link", "Anti-link"),
     estado,
     modo,
     liberacoes,
+    bots,
     row(btn("ar:mod:antiLinkResp", "Resposta e exceções", ButtonStyle.Primary), btn("ar:hub", "Voltar")),
   ];
 }

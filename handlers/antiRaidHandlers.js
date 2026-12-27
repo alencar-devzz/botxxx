@@ -6,7 +6,8 @@ const { CORE_ACTIONS, CORE_LIMITS, CORE_WINDOWS, PUNISHMENTS } = D;
 const { endLockdown } = require("../utils/antiraid/massJoin");
 const { buildAntiRaidHome, buildAntiRaidHub, buildCorePanel, buildNotice } = require("../ui/antiraid");
 const { buildMassJoinPanel, buildSpamPanel, buildSpamResponsePanel } = require("../ui/antiraidModules");
-const { buildAntiBotPanel, buildAntiAltPanel } = require("../ui/antiraidAccess");
+const { buildAntiBotPanel, buildAntiAltPanel, helpers: { buildBotIdsModal } } = require("../ui/antiraidAccess");
+const { applyBotIds } = require("../utils/antiraid/botList");
 const { buildDangerPermsPanel, buildProtectedRolesPanel, buildMovCallPanel } = require("../ui/antiraidSensitive");
 const { activatePanic, deactivatePanic } = require("../utils/antiraid/panic");
 const { getIncidentStats, listIncidents, listSystems } = require("../utils/antiraid/incidents");
@@ -527,6 +528,13 @@ async function handleAntiBotSelect(interaction) {
   const values = interaction.values ?? [];
   let patch = null;
 
+  // o modal precisa ser a primeira resposta
+  if (interaction.customId === "ar:ab:botids") {
+    const mode = values[0] === "edit" ? "edit" : "add";
+    const { antiBot } = await getAntiRaidConfig(guildId);
+    return interaction.showModal(buildBotIdsModal(`ar:ab:modal:bot${mode}`, mode, antiBot.allowedBotIds));
+  }
+
   switch (interaction.customId) {
     case "ar:ab:mode": {
       const key = pickKey(values, D.AB_MODES);
@@ -561,6 +569,22 @@ async function handleAntiBotSelect(interaction) {
 
   if (patch) await updateAntiRaidConfig(guildId, patch);
   return showPanel(interaction, "antiBot");
+}
+
+async function handleAntiBotModal(interaction) {
+  if (!(await canManage(interaction.member))) return deny(interaction, "Só o dono ou quem tem Administrador pode configurar o Anti-Raid.");
+
+  const { guild, customId } = interaction;
+  await interaction.deferUpdate(); // conferir os IDs no Discord pode passar de 3s
+  const { antiBot } = await getAntiRaidConfig(guild.id);
+  const mode = customId.endsWith("botedit") ? "edit" : "add";
+  const result = await applyBotIds(interaction.client, mode, interaction.fields.getTextInputValue("list"), antiBot.allowedBotIds);
+  const cfg = await updateAntiRaidConfig(guild.id, { "antiBot.allowedBotIds": result.list });
+  await interaction.editReply({ components: await PANELS.antiBot(guild, cfg) }).catch(() => {});
+
+  if (result.notes.length) {
+    await interaction.followUp({ components: buildNotice(result.notes.join("\n")), flags: V2 | EPHEMERAL }).catch(() => {});
+  }
 }
 
 // ======================= Anti-alt =======================
@@ -725,4 +749,4 @@ async function handleMovCallSelect(interaction) {
   return showPanel(interaction, "movCall");
 }
 
-module.exports = { handleAntiRaidButton, handleAntiRaidSelect, openAntiRaidPanel };
+module.exports = { handleAntiBotModal, handleAntiRaidButton, handleAntiRaidSelect, openAntiRaidPanel };

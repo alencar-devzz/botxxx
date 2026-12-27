@@ -13,6 +13,9 @@ const {
   buildMessageModal,
 } = require("../ui/antiraidLink");
 
+const { helpers: { buildBotIdsModal } } = require("../ui/antiraidAccess");
+const { applyBotIds } = require("../utils/antiraid/botList");
+
 // Anti-link (ar:al:*): botões, selects e modais das listas.
 
 const V2 = MessageFlags.IsComponentsV2;
@@ -100,7 +103,17 @@ async function handleAntiLinkSelect(interaction) {
   let patch = null;
   let panel = "antiLink";
 
+  // o modal precisa ser a primeira resposta
+  if (interaction.customId === "ar:al:botids") {
+    const mode = values[0] === "edit" ? "edit" : "add";
+    const { antiLink } = await getAntiRaidConfig(interaction.guild.id);
+    return interaction.showModal(buildBotIdsModal(`ar:al:modal:bot${mode}`, mode, antiLink.allowedBotIds));
+  }
+
   switch (interaction.customId) {
+    case "ar:al:bots":
+      patch = { "antiLink.allowedBots": values.filter((id) => interaction.users.get(id)?.bot) };
+      break;
     case "ar:al:mode": {
       const key = pickKey(values, D.AL_MODES);
       if (key) patch = { "antiLink.mode": key };
@@ -238,6 +251,13 @@ async function handleAntiLinkModal(interaction) {
     await updateAntiRaidConfig(guild.id, { "antiLink.wrappers": list });
     if (invalid.length) notes.push(`Ignorei o que não é um par de símbolos: ${invalid.map((v) => `\`${v}\``).join(", ")}. Use algo como \`< >\` ou \`[ ]\`.`);
     if (truncated) notes.push(`O limite é de ${D.AL_MAX_WRAPPERS} pares; o excedente ficou de fora.`);
+    await redraw(interaction, "antiLink");
+  } else if (kind === "botadd" || kind === "botedit") {
+    await interaction.deferUpdate(); // conferir os IDs no Discord pode passar de 3s
+    const { antiLink } = await getAntiRaidConfig(guild.id);
+    const result = await applyBotIds(interaction.client, kind.slice(3), raw, antiLink.allowedBotIds);
+    await updateAntiRaidConfig(guild.id, { "antiLink.allowedBotIds": result.list });
+    notes.push(...result.notes);
     await redraw(interaction, "antiLink");
   } else if (kind === "msg") {
     const message = raw.trim() || D.DEFAULTS.antiLink.message;

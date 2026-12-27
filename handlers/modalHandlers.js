@@ -53,6 +53,11 @@ async function handleModal(interaction) {
     return handleAntiLinkModal(interaction);
   }
 
+  // Anti-bot (bots liberados por ID)
+  if (customId.startsWith("ar:ab:modal:")) {
+    return require("./antiRaidHandlers").handleAntiBotModal(interaction);
+  }
+
   // Comando /sorteio
   if (customId.startsWith("sr:m:")) {
     return handleSorteioModal(interaction);

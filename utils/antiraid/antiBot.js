@@ -33,7 +33,7 @@ async function onBotJoin(member) {
   const ab = cfg.antiBot;
   if (ab.mode === "off") return;
 
-  if (ab.allowedBots.includes(member.id)) return;
+  if (ab.allowedBots.includes(member.id) || ab.allowedBotIds.includes(member.id)) return;
   if (ab.mode === "unverified" && member.user.flags?.has(UserFlags.VerifiedBot)) return;
 
   const inviterId = await findInviterId(guild, member.id);

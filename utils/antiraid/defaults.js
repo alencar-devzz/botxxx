@@ -64,6 +64,8 @@ const DEFAULTS = {
     exemptRoles: [],
     exemptChannels: [],
     exemptUsers: [],
+    allowedBots: [], // bots que podem enviar links (escolhidos no servidor)
+    allowedBotIds: [], // bots que podem enviar links, adicionados pelo ID
     notify: true, // avisa no canal (o aviso some sozinho)
     message: "{user}, não é permitido enviar {tipo} aqui.",
     noticeFormat: "v2", // formato do aviso: v2 (componentes v2) | embed | text (texto puro)
@@ -79,7 +81,8 @@ const DEFAULTS = {
     mode: "off", // off | all (qualquer bot novo) | unverified (só bots não verificados pelo Discord)
     action: "kick", // o que fazer com o bot barrado: kick | ban
     inviterAction: "none", // punição de quem adicionou o bot (mesmas chaves de PUNISHMENTS)
-    allowedBots: [], // bots que sempre podem entrar
+    allowedBots: [], // bots que sempre podem entrar (escolhidos no servidor)
+    allowedBotIds: [], // bots liberados pelo ID (modal), mesmo fora do servidor
     trustedUsers: [], // quem pode adicionar bots sem ser barrado
     trustedRoles: [],
     alertChannelId: null,

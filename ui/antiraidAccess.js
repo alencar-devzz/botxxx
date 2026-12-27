@@ -1,4 +1,5 @@
-const { UserSelectMenuBuilder, RoleSelectMenuBuilder } = require("discord.js");
+const { UserSelectMenuBuilder, RoleSelectMenuBuilder, StringSelectMenuBuilder, TextInputStyle } = require("discord.js");
+const { textLabel, modal } = require("./modalHelpers");
 const { ui } = require("./antiraid");
 const { helpers } = require("./antiraidModules");
 const D = require("../utils/antiraid/defaults");
@@ -20,6 +21,45 @@ function rolePick(id, placeholder, guild, ids) {
   const valid = ids.filter((r) => guild.roles.cache.has(r)).slice(0, 25);
   if (valid.length) select.setDefaultRoles(...valid);
   return row(select);
+}
+
+// ---------- Bots por ID ----------
+
+// Menu cujas opções abrem o modal de IDs
+function botIdMenu(id) {
+  return row(
+    new StringSelectMenuBuilder()
+      .setCustomId(id)
+      .setPlaceholder("Adicionar bot por ID")
+      .addOptions(
+        { label: "Adicionar ID de um bot", description: "Vale também para bot que não está no servidor.", value: "add" },
+        { label: "Editar ou remover IDs", description: "Abre a lista salva para você alterar.", value: "edit" }
+      )
+  );
+}
+
+function botIdLine(ids) {
+  if (!ids.length) return "**Liberados por ID**  nenhum";
+  const shown = ids.slice(0, 10).map((id) => `<@${id}> \`${id}\``);
+  return `**Liberados por ID (${ids.length})**\n${shown.join("\n")}${ids.length > 10 ? `\ne mais ${ids.length - 10}` : ""}`;
+}
+
+function buildBotIdsModal(customId, mode, current) {
+  const add = mode === "add";
+  return modal(
+    customId,
+    add ? "Adicionar bot por ID" : "Bots liberados por ID",
+    textLabel({
+      id: "list",
+      label: add ? "ID do bot" : "IDs liberados",
+      description: add ? "Um ou mais IDs, um por linha." : "Um por linha. Apague uma linha para remover.",
+      style: TextInputStyle.Paragraph,
+      max: 4000,
+      required: add,
+      value: add ? "" : current.join("\n"),
+      placeholder: "123456789012345678",
+    })
+  );
 }
 
 // ======================= Anti-bot =======================
@@ -46,8 +86,8 @@ function buildAntiBotPanel(guild, cfg) {
     );
 
   const liberados = box()
-    .addTextDisplayComponents(text("### Bots liberados\n-# Estes bots sempre podem entrar, em qualquer modo."))
-    .addActionRowComponents(userPick("ar:ab:allowed", "Escolha os bots liberados", b.allowedBots));
+    .addTextDisplayComponents(text(`### Bots liberados\n-# Estes bots sempre podem entrar, em qualquer modo.\n${botIdLine(b.allowedBotIds)}`))
+    .addActionRowComponents(userPick("ar:ab:allowed", "Escolha bots que já estão no servidor", b.allowedBots), botIdMenu("ar:ab:botids"));
 
   const confianca = box()
     .addTextDisplayComponents(
@@ -112,4 +152,4 @@ function buildAntiAltPanel(guild, cfg) {
   return [header("Anti-alt", "Anti-alt"), idade, resposta, isentos, alertas, backRow()];
 }
 
-module.exports = { buildAntiBotPanel, buildAntiAltPanel, helpers: { userPick, rolePick } };
+module.exports = { buildAntiBotPanel, buildAntiAltPanel, helpers: { userPick, rolePick, botIdMenu, botIdLine, buildBotIdsModal } };

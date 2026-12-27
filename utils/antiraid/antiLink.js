@@ -76,6 +76,10 @@ function isExempt(message, member, a) {
   const authorId = message.author.id;
   if (authorId === guild.ownerId || a.exemptUsers.includes(authorId)) return true;
 
+  // bots liberados; applicationId cobre respostas de comandos e webhooks do próprio bot
+  const bots = [...a.allowedBots, ...a.allowedBotIds];
+  if ((message.author.bot && bots.includes(authorId)) || bots.includes(message.applicationId)) return true;
+
   // canal, categoria do canal e, em threads, o canal pai e a categoria dele
   const places = [channel.id, channel.parentId, channel.parent?.parentId].filter(Boolean);
   if (places.some((id) => a.exemptChannels.includes(id))) return true;

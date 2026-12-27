@@ -29,7 +29,7 @@ const MAX_DEPTH = 25;
 const TTL_MS = 30 * 60 * 1000;
 
 // Ações que mudam dados: nunca são repetidas ao voltar
-const UNSAFE = /(reset|restor|delet|del[:_]|remov|clear|clean|confirm|_ok\b|:ok\b|creat|publi|send|enviar|ban|kick|toggle|save|apply|run|exec|nuke_do)/i;
+const UNSAFE = /(reset|restor|delet|del[:_]|remov|clear|clean|confirm|_ok\b|:ok\b|creat|publi|send|enviar|ban|kick|toggle|save|apply|run|exec|nuke_do|botids)/i;
 
 const sessions = new Map(); // id da mensagem -> { stack: [{ sig, backId, entry }], touched }
 

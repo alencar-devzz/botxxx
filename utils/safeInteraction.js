@@ -29,6 +29,7 @@ const MODAL_BUTTONS = [
   /^help:search$/, // /help: botão Pesquisar
   /^sr:(new|ajn|ajm|pzx|rqpp|dme|cte|mdi|mdt|apc|btm|emo|wnte|wnah|wnai|wnat|wneb)(:|$)/, // /sorteio
   /^ar:al:(domAllow|domBlock|wrap|guilds|msg)$/, // anti-link
+  /^ar:(ab|al):botids$/, // anti-bot e anti-link: menu que abre o modal de IDs
   /^apar_(avatar_set|banner_set|prefixo_set|nome_set|status_cfg|status_text)$/, // aparência
   /^bumpcfg_(timing|text|embed|media)(:|$)/, // bump
   /^chcfg_edit(:|$)/, // calls (configuração)
