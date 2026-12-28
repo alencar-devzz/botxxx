@@ -9,7 +9,7 @@ const { fallbackPanel, getOption, applyVars } = require("../utils/ticketSettings
 const { OPTION_TOGGLES } = require("../utils/ticketStaff");
 const { findRecord, addMembers, removeMembers, setCall, setClaimed } = require("../utils/ticketRecords");
 const { loadTicketMedia } = require("../utils/ticketMedia");
-const { buildTicketContainer, buildCloseConfirm } = require("../ui/ticket");
+const { buildTicketContainer, buildCloseConfirm, keepMentions } = require("../ui/ticket");
 const {
   buildStaffLegacyMenu,
   buildStaffNotice,
@@ -391,6 +391,7 @@ async function refreshTicketMessage(ctx, claimer) {
   ]);
   await original.edit({
     components: [
+      ...keepMentions(original),
       buildTicketContainer({ panel, option, author, record, claimedBy: claimer, guildName: guild.name, media }),
     ],
     files: media.internal.files,

@@ -197,6 +197,12 @@ function buildTicketPanel(panel, media = null, { preview = false } = {}) {
   return panel.panelFormat === "text" ? [...container.components] : [container];
 }
 
+// Mensagem do ticket = menções no topo (fora do container) + container.
+// Toda edição precisa reenviar o texto de cima, senão as menções somem.
+const buildTicketMentions = (content) => text(content);
+const keepMentions = (message) =>
+  (message?.components ?? []).filter((c) => c.type === 10).map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
+
 // Container dentro do tópico do ticket
 // record = { number, reason, createdAt } (pode ser null em tickets antigos)
 function buildTicketContainer({
@@ -422,6 +428,8 @@ module.exports = {
   buildTicketPanel,
   buildTicketPanelMessage,
   buildTicketContainer,
+  buildTicketMentions,
+  keepMentions,
   buildClaimedMessage,
   buildTicketCreatedEphemeral,
   buildLimitReached,

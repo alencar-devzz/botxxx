@@ -3,7 +3,7 @@ const { getPanel } = require("../utils/ticketPanelStore");
 const { fallbackPanel, getOption } = require("../utils/ticketSettings");
 const { findRecord, claimTicket } = require("../utils/ticketRecords");
 const { loadTicketMedia } = require("../utils/ticketMedia");
-const { buildTicketContainer, buildClaimedMessage } = require("../ui/ticket");
+const { buildTicketContainer, buildClaimedMessage, keepMentions } = require("../ui/ticket");
 
 const V2 = MessageFlags.IsComponentsV2;
 
@@ -88,6 +88,7 @@ async function updateTicketPanel(message, { record, panel, option }) {
 
   await original.edit({
     components: [
+      ...keepMentions(original),
       buildTicketContainer({
         panel,
         option,

@@ -23,6 +23,8 @@ const {
   buildLimitReached,
   buildOffHours,
   buildCloseConfirm,
+  buildTicketMentions,
+  keepMentions,
 } = require("../ui/ticket");
 const { buildNotClaimerNotice } = require("../ui/ticketStaff");
 const { buildReasonModal } = require("../ui/ticketConfigModals");
@@ -263,19 +265,16 @@ async function createTicket(interaction, panel, option, reason) {
     // Fileira de menção (fora do container). Marcar os cargos adiciona a equipe no tópico privado.
     const mentionRoles = option.staffRoles?.length ? option.staffRoles : panel.mentionRoles;
     const mentions = [`<@${user.id}>`, ...mentionRoles.map((id) => `<@&${id}>`)].join(", ");
-    await thread.send({
-      content: mentions,
-      allowedMentions: { users: [user.id], roles: mentionRoles },
-    });
-
     const record = { number, reason, createdAt: new Date() };
     await thread.send({
       components: [
+        buildTicketMentions(mentions),
         buildTicketContainer({ panel, option, author: user, record, guildName: guild.name, media }),
       ],
       files: media.internal.files,
       flags: V2,
-      allowedMentions: { parse: [] }, // o painel interno cita pessoas, mas nunca pinga
+      // Só o autor e os cargos do topo são pingados (marcar os cargos adiciona a equipe no tópico)
+      allowedMentions: { users: [user.id], roles: mentionRoles },
     });
 
     await createRecord({
@@ -361,6 +360,7 @@ async function handleTicketButton(interaction) {
     // Atualiza o painel do ticket (botão vira "Assumido" cinza e desativado)
     await interaction.message.edit({
       components: [
+        ...keepMentions(interaction.message),
         buildTicketContainer({
           panel,
           option,
