@@ -50,7 +50,7 @@ function managementItems(panel) {
     {
       type: MENU_ACTION_ITEM_TYPE,
       custom_id: `tstaff_act:${panel.id}:migrate`,
-      label: "Migrar atendimento",
+      label: "Transferir posse",
       description: "Passa a posse do ticket para outra pessoa da equipe.",
       style: 1,
     },
@@ -105,6 +105,14 @@ function buildStaffNotice(panel, content) {
   return [container];
 }
 
+// Aviso para quem tenta usar o ticket sem ser o responsável por ele
+function buildNotClaimerNotice(panel, userId, claimerId) {
+  return buildStaffNotice(
+    panel,
+    `<@${userId}> Apenas <@${claimerId}>, que assumiu este ticket, pode usar esta opção.`
+  );
+}
+
 // Seletor de pessoas para adicionar ao ticket
 function buildStaffAddPicker(panel) {
   const s = panel.staff;
@@ -157,7 +165,7 @@ function buildStaffMigratePicker(panel, members) {
   const container = new ContainerBuilder();
   if (panel.staffMenuColor != null) container.setAccentColor(panel.staffMenuColor);
   container.addTextDisplayComponents(
-    text("## Migrar atendimento\n-# Selecione quem da equipe vai assumir este ticket.")
+    text("## Transferir posse\n-# Selecione quem da equipe vai assumir este ticket.")
   );
   for (let page = 0; page < 4 && page * 25 < members.length; page++) {
     const slice = members.slice(page * 25, (page + 1) * 25);
@@ -235,6 +243,7 @@ module.exports = {
   buildStaffOverflowMenuJSON,
   buildStaffLegacyMenu,
   buildStaffNotice,
+  buildNotClaimerNotice,
   buildStaffAddPicker,
   buildStaffRemovePicker,
   buildStaffMigratePicker,

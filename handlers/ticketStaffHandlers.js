@@ -13,6 +13,7 @@ const { buildTicketContainer, buildCloseConfirm } = require("../ui/ticket");
 const {
   buildStaffLegacyMenu,
   buildStaffNotice,
+  buildNotClaimerNotice,
   buildStaffAddPicker,
   buildStaffRemovePicker,
   buildStaffMigratePicker,
@@ -57,6 +58,10 @@ async function loadContext(interaction, panelId) {
 
   return { guild, thread: channel, record, panel, option, staff, author, user };
 }
+
+// Ticket já assumido: só o responsável atual pode interagir (vale também depois de transferir a posse)
+const isBlocked = (ctx) => Boolean(ctx.record.claimedBy) && ctx.record.claimedBy !== ctx.user.id;
+const blockedNotice = (ctx) => buildNotClaimerNotice(ctx.panel, ctx.user.id, ctx.record.claimedBy);
 
 // Ações do menu liberadas para quem clicou.
 // Mencionar / adicionar / remover: só a staff. Criar call: staff e autor (se o painel permitir).
@@ -135,6 +140,8 @@ async function handleTicketStaffButton(interaction) {
   }
 
   const { panel } = ctx;
+  if (isBlocked(ctx)) return interaction.reply({ components: blockedNotice(ctx), flags: V2 | EPHEMERAL });
+
   const actions = panel.staff.enabled ? availableActions(ctx) : [];
 
   if (!actions.length) {
@@ -172,6 +179,8 @@ async function handleTicketStaffSelect(interaction) {
   }
 
   const { panel } = ctx;
+  // Quem abriu o seletor antes de transferir a posse também é barrado
+  if (isBlocked(ctx)) return interaction.update({ components: blockedNotice(ctx) });
   const allowed = new Set(availableActions(ctx));
 
   // Pessoas escolhidas para adicionar
@@ -220,6 +229,7 @@ async function handleTicketStaffModal(interaction) {
   if (!ctx) {
     return interaction.reply({ content: "Este painel só funciona dentro de um ticket.", flags: EPHEMERAL });
   }
+  if (isBlocked(ctx)) return interaction.reply({ components: blockedNotice(ctx), flags: V2 | EPHEMERAL });
   if (!availableActions(ctx).includes("mention")) {
     return replyNotice(interaction, ctx.panel, ctx.panel.staff.noPermission);
   }
@@ -404,7 +414,7 @@ async function doMigrate(ctx, targetId) {
     await thread.members.add(member.id);
     await setClaimed(thread.id, member.id);
   } catch (err) {
-    console.error("[TICKET STAFF] Erro ao migrar o atendimento:", err?.message ?? err);
+    console.error("[TICKET STAFF] Erro ao transferir a posse:", err?.message ?? err);
     return buildStaffNotice(panel, panel.staff.actionError);
   }
   await grantCallAccess(ctx, [member.id]);
@@ -416,13 +426,13 @@ async function doMigrate(ctx, targetId) {
   const from = record.claimedBy ? ` de <@${record.claimedBy}>` : "";
   await thread
     .send({
-      components: buildStaffNotice(panel, `Atendimento transferido${from} para <@${member.id}>.\n-# Transferido por <@${user.id}>`),
+      components: buildStaffNotice(panel, `Posse do ticket transferida${from} para <@${member.id}>.\n-# Transferido por <@${user.id}>`),
       flags: V2,
       allowedMentions: { users: [member.id] }, // só o novo responsável é avisado
     })
     .catch(() => {});
 
-  return buildStaffNotice(panel, `Atendimento migrado para <@${member.id}>.`);
+  return buildStaffNotice(panel, `Posse transferida para <@${member.id}>.`);
 }
 
 // Mesmo comportamento do botão Finalizar (com confirmação, se o painel exigir)

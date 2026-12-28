@@ -24,6 +24,7 @@ const {
   buildOffHours,
   buildCloseConfirm,
 } = require("../ui/ticket");
+const { buildNotClaimerNotice } = require("../ui/ticketStaff");
 const { buildReasonModal } = require("../ui/ticketConfigModals");
 const { isOpen } = require("../utils/ticketHours");
 const { cleanupTicketCall } = require("../utils/ticketCall");
@@ -330,6 +331,17 @@ async function handleTicketButton(interaction) {
   if (!isStaff(interaction.member, panel, option)) {
     console.log(`[TICKET] ${action}: ${interaction.user.id} sem cargo de atendimento no painel`);
     return replyNoPermission(interaction, isClaim ? "assumir" : "finalizar");
+  }
+
+  // Finalizar / Confirmar: com o ticket assumido, só o responsável atual pode
+  if (!isClaim) {
+    const record = await findRecord(interaction.channelId);
+    if (record?.claimedBy && record.claimedBy !== interaction.user.id) {
+      return interaction.reply({
+        components: buildNotClaimerNotice(panel, interaction.user.id, record.claimedBy),
+        flags: V2 | EPHEMERAL,
+      });
+    }
   }
 
   if (isClaim) {
