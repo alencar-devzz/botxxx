@@ -2,6 +2,7 @@ const { MessageFlags } = require("discord.js");
 const Sorteio = require("../database/models/Sorteio");
 const activity = require("../utils/sorteio/activity");
 const engine = require("../utils/sorteio/engine");
+const { fetchGuildInvites } = require("../utils/invites/fetch");
 const { noticeView } = require("../ui/sorteio");
 
 // Tudo que o /sorteio precisa ouvir do Discord:
@@ -20,7 +21,7 @@ const invites = new Map(); // guildId -> Map(código -> { uses, maxUses, inviter
 
 async function cacheInvites(guild) {
   try {
-    const list = await guild.invites.fetch();
+    const list = await fetchGuildInvites(guild);
     invites.set(
       guild.id,
       new Map(list.map((i) => [i.code, { uses: i.uses ?? 0, maxUses: i.maxUses ?? 0, inviterId: i.inviterId ?? i.inviter?.id ?? null }]))
@@ -33,7 +34,7 @@ async function cacheInvites(guild) {
 async function countInvite(member) {
   const { guild } = member;
   const before = invites.get(guild.id);
-  const list = await guild.invites.fetch().catch(() => null);
+  const list = await fetchGuildInvites(guild).catch(() => null);
   if (!list) return;
 
   let inviterId = null;

@@ -25,7 +25,13 @@ function installDiagnostics(client) {
   // Respostas de erro da API (usa a rota genérica, que não expõe tokens)
   client.rest.on("response", (request, response) => {
     if (response.status === 429 || response.status === 401 || response.status === 403 || response.status >= 500) {
-      console.warn(`[DIAG] API respondeu ${response.status}: ${request.method} ${request.route}`);
+      let extra = "";
+      if (response.status === 429) {
+        const h = (nome) => response.headers?.get?.(nome) ?? "-";
+        // via "-" = bloqueio da Cloudflare (no IP), não é limite normal do bot
+        extra = ` · espera: ${h("retry-after")}s · escopo: ${h("x-ratelimit-scope")} · global: ${h("x-ratelimit-global")} · via: ${h("via")}`;
+      }
+      console.warn(`[DIAG] API respondeu ${response.status}: ${request.method} ${request.route}${extra}`);
     }
   });
 }

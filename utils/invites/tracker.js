@@ -1,6 +1,7 @@
 const { PermissionFlagsBits } = require("discord.js");
 const store = require("./store");
 const { getInviteConfig } = require("./configStore");
+const { fetchGuildInvites } = require("./fetch");
 
 // Rastreador de convites do /convites. Guarda uma "foto" dos usos de cada convite do servidor
 // e, a cada entrada, compara com a foto nova para descobrir qual convite foi usado.
@@ -24,7 +25,7 @@ const canTrack = (guild) => guild.members.me?.permissions.has(PermissionFlagsBit
 
 async function fetchInvites(guild) {
   if (!canTrack(guild)) return null;
-  return guild.invites.fetch().catch(() => null);
+  return fetchGuildInvites(guild).catch(() => null);
 }
 
 async function fetchVanityUses(guild) {
